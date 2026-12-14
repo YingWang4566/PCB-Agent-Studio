@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ring",
+    "renderer": "KLayout KLayout 0.30.5",
+    "cell": "RING_10",
+    "gdsSha256": "bf93e5c1ffacc31df6795f0cb84e24c190162a3d09c12ef801b3bd6686ffe84e"
+  },
+  {
+    "id": "amzi",
+    "renderer": "KLayout KLayout 0.30.5",
+    "cell": "AMZI_BANK_1",
+    "gdsSha256": "643552f2f6eada8f8df21a02141aff7c7b7ad2849bf9b88bed471a58589c499e"
+  },
+  {
+    "id": "bank",
+    "renderer": "KLayout KLayout 0.30.5",
+    "cell": "AMZI_BANK_4",
+    "gdsSha256": "5971ca20bdb002e380098df4ee3f4d2854bae0a560ac175d209a1fdb1e7bafb7"
+  },
+  {
+    "id": "filterbank",
+    "renderer": "KLayout KLayout 0.30.5",
+    "cell": "SCISSOR_8_RING_FILTER",
+    "gdsSha256": "8aab50fc17968abb004e751708dfeca7b3f034f95c3f7b36643fcb84dc395931"
+  }
+]

@@ -1,0 +1,57 @@
+.pic-title a,.route-lab a,.transfer a{color:#bdf455;text-decoration:underline;text-underline-offset:4px}
+.pic-tabs button{white-space:nowrap}
+.pic-credits summary{font-size:14px;color:#c0d3c9}
+.route-lab,.transfer{padding:clamp(15px,2vw,36px);font-size:13px;color:#c6d6d3;line-height:1.65}
+.route-lab{background:#0b1713;margin:32px 0;border:1px solid #294137;scroll-margin-top:20px}
+.route-lab h2{font-weight:600;color:#f1f8f3;font-size:26px;margin:4px 0}
+.route-lab small,.transfer a{font:12px monospace;color:#bdf455}
+.route-lab p,.transfer p{color:#a6bcb2;margin:10px 0}
+.route-controls,.route-key,.route-stats nav{display:flex;flex-wrap:wrap;gap:20px;align-items:center;margin:16px 0}
+.route-controls label{flex:1;min-width:190px}
+.route-controls b{float:right;color:#bdf455}
+.route-controls input,.transfer input{display:block;width:100%;accent-color:#bdf455;margin:10px 0}
+.route-lab button{cursor:pointer;border:1px solid #385548;padding:10px}
+.route-controls button{background:#bdf455;color:#122019;font-weight:bold}
+.route-controls button:disabled{cursor:default;background:#ffb16c}
+.route-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,30%);gap:24px;margin:24px 0}
+.route-map{width:100%;background:#080f18;display:block;margin:10px 0 16px}
+.route-lab h3,.transfer h3{font-size:15px;font-weight:600;color:#e0eee8}
+.route-lab h3 span{color:#8ba69a;font-size:12px;font-weight:400}
+.route-stats{padding:18px;background:#10231c}
+.route-stats h3{color:#bdf455;margin:8px 0}
+.route-stats .warn{color:#ffb16c}
+.route-stats div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #2a4137;padding:10px 0}
+.route-stats b,.transfer div{font:13px/1.8 monospace}
+.route-matrix{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:14px 0}
+.route-matrix button{background:#0e1d18;font:12px monospace}
+.route-matrix small{display:block;color:#f3aa83;margin-top:6px}
+.route-matrix [data-ok=true] small{color:#bdf455}
+.route-matrix [aria-pressed=true],.route-matrix button:hover{border-color:#bdf455;background:#203924}
+.transfer svg{width:100%;fill:#acbdb9;font:13px monospace;margin:14px 0}
+@media(max-width:1000px){.route-grid{grid-template-columns:1fr}.route-matrix{grid-template-columns:repeat(3,1fr)}.pic-editor-toolbar>span{display:none}}
+@media(max-width:580px){.route-matrix{grid-template-columns:repeat(2,1fr)}.route-stats{padding:10px}.route-key{gap:8px;font-size:11px}.pic-tabs{gap:8px}.route-lab button{padding:9px 4px}.pic-title>p{display:block}}
+.guided{border:1px solid #294137;background:#0b1713;padding:clamp(14px,2vw,30px);color:#cee1d6;font-size:14px}
+.guide-top,.guide-request,.guided dl div,.guide-files{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.guide-top,.guided small{font:12px monospace;color:#a4bfb0}
+.guide-top span,.guide-files a,.guide-top a{color:#bdf455}
+.guide-request{padding:20px 0;line-height:2.4;font-size:16px}
+.guide-request input{width:54px;text-align:center;font:bold 16px monospace;color:#bdf455;background:#203327;border-bottom:1px solid #bdf455;padding:5px}
+.guide-request button,.guide-files a:first-child{background:#bdf455;color:#102114;padding:12px 20px;white-space:nowrap;font-weight:bold;line-height:1.5}
+.guided button{cursor:pointer}
+.guided button:disabled{opacity:.55;cursor:default}
+.guide-steps{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid #2d4539}
+.guide-steps button{padding:14px 2px;color:#a8beb1;border-bottom:2px solid transparent;font-size:13px}
+.guide-steps [aria-current],.guide-steps button:hover{border-color:#bdf455;background:#1b3024;color:#bdf455}
+.guide-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,27%);margin:20px 0;gap:20px}
+.guide-visual,.guide-body aside{min-width:0;padding:20px;background:#080f18}
+.guide-visual{display:grid;align-content:center}
+.guide-visual .transfer{padding:0}
+.guide-visual .transfer svg{max-height:220px}
+.guide-body aside{background:#11241d;line-height:1.9}
+.guide-body h2,.library-title{font-size:22px;color:#eff8ee;font-weight:600;margin:12px 0}
+.guided dl div{border-top:1px solid #294137;padding:6px 0;font-size:13px}
+.guided dl,.guide-files{margin-top:14px}
+.guided>p,.guide-net{color:#9ab1a4;font-size:12px;line-height:1.8}
+.guided [role=alert]{color:#ffb16c}
+.library-title{margin:38px 0 20px}
+@media(max-width:850px){.guide-body{grid-template-columns:1fr}.guide-steps{grid-template-columns:repeat(3,1fr)}.guide-request{display:block;font-size:14px}.guide-request button{margin-top:15px;width:100%}.guide-visual{padding:10px}.guide-steps button{font-size:12px}.guide-top{font-size:11px}}

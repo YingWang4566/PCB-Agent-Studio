@@ -1,5 +1,13 @@
 # CircuitMind PCB Agent Studio
 
+[**AI辅助PIC设计和验证展示 · 打开演示**](https://zihan-he.github.io/PCB-Agent-Studio/pic/)
+
+Run the guided AMZI example, edit the two numeric constraints, or inspect
+the original masks and rejected alternatives. This is a bounded template
+with offline KLayout evidence and browser-side selection, ideal optics and
+SHA-256 verification. Pages publishes from `feat/pic-design-showcase`.
+See [the reproducibility notes](public/pic/README.md) for scope and checks.
+
 CircuitMind PCB Agent Studio is a presentation-ready workspace for agent-assisted PCB engineering. The current release translates natural-language requirements into structured design intent; the product shell also reserves a clear integration point for future routing, trace generation, and engineering-validation agents.
 
 ## What the demo includes
@@ -13,6 +21,16 @@ CircuitMind PCB Agent Studio is a presentation-ready workspace for agent-assiste
 The displayed benchmark figures describe a fixed validation snapshot. They are not per-request confidence scores. Production model weights, credentials, endpoints, private board files, and routing-agent implementations are not included in this repository.
 
 ## Run locally
+
+### PIC photonic design workspace
+
+Choose a ring, monitored AMZI, four-channel test array or cascaded ring bank.
+Inspect GDS hierarchy, download masks and explore the ideal interferometer model.
+In the routing lab, sweep clearance and phase budgets across 18 checked GDS
+alternatives, including rejected candidates. Geometry generation runs offline.
+Custom text exports a pending request. The existing PCB workspace remains at `/`.
+
+### Start the website
 
 Requirements: Node.js 20 or later and npm.
 

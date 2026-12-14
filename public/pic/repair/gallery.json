@@ -1,0 +1,20 @@
+{
+  "cases": [
+    {
+      "id": "eng_curved_mzi_gap",
+      "device": "圆弧双臂 MZI",
+      "fault": "输入端口间断"
+    },
+    {
+      "id": "eng_s_bend_cross_section",
+      "device": "圆弧 S 弯连接波导",
+      "fault": "横截面参数错误"
+    },
+    {
+      "id": "case_0437b4b95887c158db3b",
+      "device": "圆弧双微环级联",
+      "fault": "线宽不足"
+    }
+  ],
+  "selection": "Curved layouts only. Two new engineering demonstrations are labelled separately from archived algorithm runs."
+}
