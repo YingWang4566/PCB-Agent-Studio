@@ -2,20 +2,20 @@
   {
     "id": "ring",
     "renderer": "KLayout KLayout 0.30.5",
-    "cell": "CIRCULAR_RING_R10_GAP020",
-    "gdsSha256": "0d925ec33c08fc0171d6fbf44a24864df418b5a39505aec815bbf14dd0d9bd6f"
+    "cell": "RING_10",
+    "gdsSha256": "bf93e5c1ffacc31df6795f0cb84e24c190162a3d09c12ef801b3bd6686ffe84e"
   },
   {
-    "id": "mzm",
+    "id": "amzi",
     "renderer": "KLayout KLayout 0.30.5",
-    "cell": "Unnamed_0",
-    "gdsSha256": "3fc6560721429c6ff246eafda177cbdad4bdcdb05377d3efb40a2c8807950df0"
+    "cell": "AMZI_BANK_1",
+    "gdsSha256": "643552f2f6eada8f8df21a02141aff7c7b7ad2849bf9b88bed471a58589c499e"
   },
   {
-    "id": "qam",
+    "id": "bank",
     "renderer": "KLayout KLayout 0.30.5",
-    "cell": "Unnamed_24",
-    "gdsSha256": "e0bb0420e0c5b2dd9c66e2f52bebda454211e7b3e5c6e7de4b8affb1ac73c1a4"
+    "cell": "AMZI_BANK_4",
+    "gdsSha256": "5971ca20bdb002e380098df4ee3f4d2854bae0a560ac175d209a1fdb1e7bafb7"
   },
   {
     "id": "filterbank",

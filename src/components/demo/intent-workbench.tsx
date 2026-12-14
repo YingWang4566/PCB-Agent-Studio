@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+
 
 import {
   startTransition,
@@ -366,9 +366,9 @@ export function IntentWorkbench() {
           <span className="brand__name">CIRCUIT<span>MIND</span></span>
           <span className="brand__edition">PCB AI / 01</span>
         </a>
-        <Link className="pic-mobile-entry" href="/pic">PIC 光子设计 ↗</Link>
+        <a className="pic-mobile-entry" href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/pic/"}>PIC 光子设计 ↗</a>
         <nav className="module-nav" aria-label="产品模块">
-          <Link className="module-nav__item" href="/pic"><LayersIcon />PIC 光子设计</Link>
+          <a className="module-nav__item" href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/pic/"}><LayersIcon />PIC 光子设计</a>
           <button className="module-nav__item module-nav__item--active" type="button">
             <SparklesIcon />
             意图理解

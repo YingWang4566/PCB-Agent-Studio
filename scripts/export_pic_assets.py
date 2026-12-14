@@ -1,115 +1,169 @@
-"""Export existing GDS artifacts into browser geometry. No invented layout data.
-
-Run in the local photonics environment; the web app needs only the exported files.
-Usage: python scripts/export_pic_assets.py --source-root /path/to/PICasso
-"""
-import argparse
-import hashlib
-import json
+"""Build original parametric PIC test layouts and audit the serialized masks."""
 from pathlib import Path
-import shutil
-import tempfile
-import math
+from math import cos, sin, pi, hypot
+from hashlib import sha256
+import json
+import klayout.db as k
 
-import gdstk
-
-
-def design_root(library):
-    """KLayout's $$$CONTEXT_INFO$$$ references a catalog, not the chip."""
-    cells = [c for c in library.cells if not c.name.startswith('$$$')]
-    used = {r.cell.name for c in cells for r in c.references}
-    roots = [c for c in cells if c.name not in used]
-    if len(roots) != 1:
-        raise ValueError(f'Expected one physical design root, got {[c.name for c in roots]}')
-    return roots[0]
+ROOT = Path(__file__).resolve().parents[1] / 'public/pic'
+LAB = ROOT / 'routes'
+LAB.mkdir(exist_ok=True)
+DBU = .001  # um
 
 
-def construction_geometry(root, case):
-    polygons, stages, parts = [], [], []
+def point(x, y):
+    return k.Point(round(x / DBU), round(y / DBU))
 
-    def walk(cell, matrix, origin, ancestors):
-        for polygon in cell.get_polygons(depth=0):
-            copy = polygon.copy()
-            # The reference trees here use rotation/reflection and unit scale.
-            points = [(matrix[0] * x + matrix[1] * y + origin[0],
-                       matrix[2] * x + matrix[3] * y + origin[1]) for x, y in polygon.points]
-            copy = gdstk.Polygon(points, layer=copy.layer, datatype=copy.datatype)
-            optical = copy.layer == 1 and copy.datatype == 0
-            module = any(n.startswith(('straight_pin', 'mmi1x2')) for n in ancestors + [cell.name])
-            device = module or (case == 'ring' and cell.name.startswith('bend'))
-            polygons.append(copy)
-            stages.append(1 if optical and device else 2 if optical else 3)
-        for ref in cell.references:
-            angle, mag = ref.rotation or 0, ref.magnification or 1
-            co, si = math.cos(angle) * mag, math.sin(angle) * mag
-            sign = -1 if ref.x_reflection else 1
-            local = (co, -si * sign, si, co * sign)
-            a, b, c, d = matrix
-            e, f, g, h = local
-            combined = (a*e+b*g, a*f+b*h, c*e+d*g, c*f+d*h)
-            offsets = ref.repetition.get_offsets() if ref.repetition.size else [(0, 0)]
-            for offset in offsets:
-                x, y = ref.origin[0] + offset[0], ref.origin[1] + offset[1]
-                translated = (a*x+b*y+origin[0], c*x+d*y+origin[1])
-                name = ref.cell.name
-                is_part = (case == 'ring' and name.startswith('ring_single')) or \
-                    (case == 'qam' and name.startswith(('mzi_', 'mmi1x2')) and not any(n.startswith('mzi_') for n in ancestors + [cell.name])) or \
-                    (case == 'mzm' and name.startswith(('straight_pin', 'mmi1x2')))
-                if is_part:
-                    box = ref.cell.bounding_box()
-                    corners = [(combined[0]*xx+combined[1]*yy+translated[0],
-                                combined[2]*xx+combined[3]*yy+translated[1])
-                               for xx in (box[0][0], box[1][0]) for yy in (box[0][1], box[1][1])]
-                    kind = 'RING' if name.startswith('ring') else 'MZI' if name.startswith('mzi') else 'PHASE' if name.startswith('straight_pin') else 'MMI'
-                    parts.append({'id': f'{kind}{sum(p["kind"] == kind for p in parts)+1}', 'kind': kind,
-                                  'cell': name, 'bounds': [[min(p[0] for p in corners), min(p[1] for p in corners)],
-                                                         [max(p[0] for p in corners), max(p[1] for p in corners)]]})
-                walk(ref.cell, combined, translated, ancestors + [cell.name])
-    walk(root, (1, 0, 0, 1), (0, 0), [])
-    return polygons, stages, parts
 
-parser = argparse.ArgumentParser()
-parser.add_argument("--source-root", type=Path, required=True)
-args = parser.parse_args()
-destination = Path(__file__).resolve().parents[1] / "public" / "pic"
-destination.mkdir(parents=True, exist_ok=True)
-cases = [
-    ("ring", "manual_ring/output/ring.gds", "Local single-bus ring example, generated from YAML using gdsfactory generic_tech.", "local-yaml"),
-    ("mzm", "output/author_notebook_replay/author_cell4_single_mzm.gds", "PICasso author notebook cell 4, local replay with gdsfactory API compatibility alias.", "reference-replay"),
-    ("qam", "output/author_notebook_replay/author_cell6_8qam.gds", "PICasso author notebook cell 6, local replay with gdsfactory API compatibility alias.", "reference-replay"),
-]
-for key, relative, provenance, mode in cases:
-    original = args.source_root / relative
-    with tempfile.TemporaryDirectory(prefix="pic_export_") as temp:
-        ascii_path = Path(temp) / "source.gds"
-        shutil.copyfile(original, ascii_path)
-        library = gdstk.read_gds(str(ascii_path))
-        cell = design_root(library)
-        polygons, stages, parts = construction_geometry(cell, key)
-        if len(polygons) != len(cell.get_polygons()):
-            raise ValueError('Construction geometry lost polygons')
-        bounds = [[float(value) for value in point] for point in cell.bounding_box()]
-        groups = {}
-        group_stages = {}
-        for polygon, stage in zip(polygons, stages):
-            layer = f"{polygon.layer}/{polygon.datatype}"
-            groups.setdefault(layer, []).append(
-                [[round(float(x), 4), round(float(y), 4)] for x, y in polygon.points]
-            )
-            group_stages.setdefault(layer, []).append(stage)
-        data = {
-            "id": key, "cell": cell.name, "bounds": bounds,
-            "unitMeters": library.unit, "polygonCount": len(polygons),
-            "layers": [{"id": layer, "polygons": pts, "construction": group_stages[layer]} for layer, pts in groups.items()],
-            "parts": parts, "constructionMode": "reconstructed_from_final_gds_hierarchy",
-            "excludedMetadataCell": "$$$CONTEXT_INFO$$$" if any(c.name == '$$$CONTEXT_INFO$$$' for c in library.cells) else None,
-            "provenance": provenance, "mode": mode,
-            "sha256": hashlib.sha256(original.read_bytes()).hexdigest(),
-            "bytes": original.stat().st_size,
-            "verification": {"gdsParsed": True, "fullDrc": "not_run", "lvs": "not_run", "physicalPerformance": "not_verified"},
-        }
-        (destination / f"{key}.json").write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
-        shutil.copyfile(original, destination / f"{key}.gds")
-        print(key, len(polygons), len(groups), "layers", original.stat().st_size, "bytes")
-shutil.copyfile(args.source_root / "manual_ring/ring.yaml", destination / "ring.yaml")
-shutil.copyfile(args.source_root / "LICENSE", destination / "PICasso-LICENSE.txt")
+def smooth(x, y, span, rise, n=100):
+    return [(x + span*i/n, y + rise*(1-cos(pi*i/n))/2) for i in range(n+1)]
+
+
+def length(points):
+    return sum(hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(points, points[1:]))
+
+
+def mask(cell, layer, xy, width=.5):
+    cell.shapes(layer).insert(k.DPath([k.DPoint(x, y) for x, y in xy], width).polygon().to_itype(DBU))
+    return length(xy)
+
+
+def build(path, channels=1, shift=0, span=20, ring=False):
+    ly = k.Layout()
+    ly.dbu = DBU
+    wg = ly.layer(1, 0)
+    top = ly.create_cell('RING_10' if ring else f'AMZI_BANK_{channels}')
+    lengths, ports = [], []
+
+    def child(parent, name, y=0):
+        cell = ly.create_cell(name)
+        parent.insert(k.CellInstArray(cell.cell_index(), k.Trans(point(0, y))))
+        return cell
+
+    if ring:
+        circle = child(top, 'CAVITY')
+        def disk(r):
+            return k.Region(k.Polygon([point(r*cos(i*pi/360), 10.7+r*sin(i*pi/360)) for i in range(720)]))
+        circle.shapes(wg).insert(disk(10.25) - disk(9.75))
+        mask(top, wg, [(-14, 0), (14, 0)])
+        ports = [[[-13, 0], [13, 0]], [[0, 20.7], [0, .7]]]
+    else:
+        for j in range(channels):
+            y = 74*j
+            lane = child(top, f'CH{j+1}', y)
+            ports.append([[1, y], [259, y], [90, y+22], [170, y+22], [130, y-12-4*j]])
+            for side in (0, 1):
+                block = child(lane, f'MMI_{j}_{side}')
+                def rect(a, b, h):
+                    block.shapes(wg).insert(k.Box(point(a, -h), point(b, h)))
+                rect(240 if side else 0, 260 if side else 20, .25)
+                rect(226 if side else 20, 240 if side else 34, 2)
+            arms = []
+            for sign, height in [(1, 22), (-1, 12+4*j)]:
+                h = sign*height
+                start = sign*1.1
+                pts = [(34, start)] + smooth(36, start, 54, h-start)
+                if sign == 1 and shift:
+                    pts += smooth(112-span, h, span, -shift)
+                    pts += smooth(148, h-shift, span, shift)
+                pts += smooth(170, h, 54, start-h) + [(226, start)]
+                arms.append(mask(lane, wg, pts))
+            lengths.append(arms)
+            if channels == 1:
+                # Independent monitor net with a 100 nm as-drawn edge gap.
+                monitor = child(lane, 'MONITOR')
+                mask(monitor, wg, [(0, 40)] + smooth(46, 40, 60, -17.4)
+                     + smooth(154, 22.6, 60, 17.4) + [(260, 40)])
+                ports.append([[1, 40], [130, 22.6], [259, 40]])
+
+    opt = k.SaveLayoutOptions()
+    opt.gds2_write_timestamps = False
+    ly.write(str(path), opt)
+    return inspect(path, ports, lengths)
+
+
+def bounds(box):
+    return [[box.left/1000, box.bottom/1000], [box.right/1000, box.top/1000]]
+
+
+def polygon(poly):
+    return [[p.x/1000, p.y/1000] for p in poly.resolved_holes().each_point_hull()]
+
+
+def inspect(path, ports, lengths):
+    ly = k.Layout()
+    ly.read(str(path))
+    assert ly.dbu == DBU
+    top = ly.top_cell()
+    wg = ly.layer(1, 0)
+    region = k.Region(top.begin_shapes_rec(wg)).merged()
+    components = list(region.each())
+    membership = [[next((i for i, poly in enumerate(components) if poly.inside(point(*p))), -1)
+                   for p in group] for group in ports]
+    connected = (len(components) == len(ports) == len({g[0] for g in membership})
+                 and all(min(g) >= 0 and len(set(g)) == 1 for g in membership))
+    markers = {key: [bounds(pair.bbox()) for pair in pairs.each()]
+               for key, pairs in [('width', region.width_check(400)), ('space', region.space_check(200))]}
+    # Largest passing integer threshold, between distinct nets only.
+    gap = None
+    if len(components) == 2:
+        a, b = map(k.Region, components)
+        lo, hi = 0, 10000
+        while hi - lo > 1:
+            mid = (hi + lo)//2
+            if a.separation_check(b, mid).is_empty():
+                lo = mid
+            else:
+                hi = mid
+        gap = lo
+    parts, shapes, stages = [], [], []
+    for inst in top.each_inst():
+        name = inst.cell.name
+        parts.append(dict(id=name, kind='CELL', cell=name, bounds=bounds(inst.bbox())))
+    it = top.begin_shapes_rec(wg)
+    while not it.at_end():
+        shapes.append(polygon(it.shape().polygon.transformed(it.trans())))
+        stages.append(1 if it.cell().name.startswith(('MMI', 'CAVITY')) else 2)
+        it.next()
+    raw = path.read_bytes()
+    report = dict(engine='klayout.db '+k.__version__, markers=markers, connected=connected,
+                  gapNm=gap, probes=ports, netComponents=membership, componentCount=len(components),
+                  armLengths=lengths, rulesNm=dict(width=400, space=200))
+    data = dict(id=path.stem, cell=top.name, bounds=bounds(top.bbox()), unitMeters=1e-6,
+                polygonCount=len(shapes), bytes=len(raw), sha256=sha256(raw).hexdigest(),
+                provenance='CircuitMind parametric mask / scripts/export_pic_assets.py',
+                parts=parts, layers=[dict(id='1/0', polygons=shapes, construction=stages)], report=report)
+    path.with_suffix('.json').write_text(json.dumps(data, separators=(',', ':')), encoding='utf8')
+    return data, region
+
+
+def run():
+    for name, args in [('ring', dict(ring=True)), ('bank', dict(channels=4)), ('amzi', dict(shift=.2))]:
+        data, _ = build(ROOT / (name+'.gds'), **args)
+        report = data['report']
+        print(name, report['connected'], [len(v) for v in report['markers'].values()])
+        assert report['connected'] and not any(report['markers'].values())
+
+    rows = []
+    for nm, span in [(0, 20)] + [(d, s) for d in (50, 100, 150, 200, 400, 800) for s in (4, 10, 20)]:
+        name = f'offset-{nm}-{span}'
+        data, region = build(LAB / (name+'.gds'), shift=nm/1000, span=span)
+        r = data['report']
+        if not rows:
+            baseline = region
+            original = r['armLengths'][0][0]
+            assert r['markers']['space']
+        radius = 2*span**2/(pi**2*nm/1000) if nm else None
+        change = r['armLengths'][0][0]-original
+        rows.append(dict(id=name, shift=nm, span=span, radius=radius, sha256=data['sha256'],
+                         gap=r['gapNm'], drc=sum(map(len, r['markers'].values())), connected=r['connected'],
+                         lengths=r['armLengths'][0], delta=change, xor=(baseline ^ region).area()*DBU**2,
+                         paths=data['layers'][0]['polygons'], markers=r['markers']))
+    assert any(not row['drc'] and row['connected'] for row in rows)
+    (LAB/'index.json').write_text(json.dumps(rows, separators=(',', ':')), encoding='utf8')
+    for row in rows:
+        print(row['id'], row['drc'], row['connected'], round(row['delta'], 5))
+
+
+if __name__ == '__main__':
+    run()
