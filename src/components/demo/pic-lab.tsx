@@ -6,7 +6,7 @@ import { assetPath } from "./pic-design-data";
 type Arms = [number, number];
 type Box = [[number, number], [number, number]];
 type Route = {
-  id: string; span: number; shift: number; gap: number; delta: number; xor: number;
+  id: string; sha256: string; span: number; shift: number; gap: number; delta: number; xor: number;
   lengths: Arms; connected: boolean; radius: number|null; drc: number;
   paths: number[][][]; markers: {width: Box[]; space: Box[]};
 };
@@ -46,17 +46,22 @@ function Diagram({base,row,detail}:{base:Route;row:Route;detail:boolean}) {
   </svg>;
 }
 
+function evaluate(rows: Route[], margin: number, limit: number) {
+  function reasons(r:Route) {
+    return [r.drc>0&&"几何违规",!r.connected&&"网络异常",r.gap<200+margin&&"间距余量不足",
+      r.radius!==null&&r.radius<10&&"弯曲半径不足",Math.abs(phase(r.delta,1550))*1000>limit&&"相位超限"].filter(Boolean).join(" · ");
+  }
+  const valid=rows.slice(1).filter(r=>!reasons(r)).sort((a,b)=>a.xor-b.xor);
+  return {valid,reasons};
+}
+
 function Search({rows}:{rows:Route[]}) {
   const [limit,setLimit]=useState(30);
   const [margin,setMargin]=useState(50);
   const [selected,setSelected]=useState("");
   const base=rows[0];
-  function reasons(r:Route) {
-    return [r.drc>0&&"几何违规",!r.connected&&"网络异常",r.gap<200+margin&&"间距余量不足",
-      r.radius!==null&&r.radius<10&&"弯曲半径不足",Math.abs(phase(r.delta,1550))*1000>limit&&"相位超限"].filter(Boolean).join(" · ");
-  }
   const candidates=rows.slice(1);
-  const valid=candidates.filter(r=>!reasons(r)).sort((a,b)=>a.xor-b.xor);
+  const {valid,reasons}=evaluate(rows,margin,limit);
   const best=valid[0];
   const row=candidates.find(r=>r.id===selected)??best??candidates[0];
   const url=(r:Route,ext:string)=>assetPath("/pic/routes/"+r.id+"."+ext);
@@ -98,7 +103,7 @@ function Search({rows}:{rows:Route[]}) {
   </>;
 }
 
-export function RouteLab() {
+export function useRoutes() {
   const [rows,setRows]=useState<Route[]>([]);
   const [error,setError]=useState(false);
   useEffect(()=>{
@@ -111,9 +116,97 @@ export function RouteLab() {
     }).catch(()=>{if(!c.signal.aborted)setError(true);});
     return ()=>c.abort();
   },[]);
+  return {rows,error};
+}
+
+export function RouteLab({rows,error}:{rows:Route[];error:boolean}) {
   return <section id="route-lab" className="route-lab">
     <small>ROUTING / 01　·　AMZI + MONITOR</small><h2>波导修复实验</h2>
     <p>监测线靠近干涉器上臂，最小间距仅 100 nm。保持端口和监测线不动，调整上臂绕行，同时限制相位漂移。</p>
     {error?<p role="alert">候选记录加载失败，请刷新重试。</p>:rows.length?<Search rows={rows}/>:<p>加载 GDS 检查记录…</p>}
+  </section>;
+}
+
+const stages=["需求分析","光路设计","仿真估算","违规检查","布线修复","复检交付"];
+const file=(r:Route)=>assetPath("/pic/routes/"+r.id+".gds");
+
+export function GuidedRun({rows,error}:{rows:Route[];error:boolean}) {
+  const [gap,setGap]=useState("250");
+  const [budget,setBudget]=useState("30");
+  const [step,setStep]=useState(-1);
+  const [playing,setPlaying]=useState(false);
+  const [verified,setVerified]=useState("");
+  const base=rows[0];
+  const {valid}=evaluate(rows,+gap-200,+budget);
+  const best=valid[0];
+  const ready=/^\d+$/.test(gap)&&+gap>=200&&+gap<=650&&/^\d+$/.test(budget)&&+budget<=400;
+  function reset(){setPlaying(false);setStep(-1);setVerified("");}
+  useEffect(()=>{
+    if(!playing||step>=5)return;
+    const t=setTimeout(()=>{setStep(step+1);if(step===4)setPlaying(false);},2400);
+    return ()=>clearTimeout(t);
+  },[playing,step]);
+  useEffect(()=>{
+    if(step!==5||!best)return;
+    const controller=new AbortController();
+    async function verify(r:Route){
+      const response=await fetch(file(r),{signal:controller.signal});
+      if(!response.ok)throw Error();
+      const bytes=await response.arrayBuffer();
+      const digest=await crypto.subtle.digest("SHA-256",bytes);
+      const sha=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+      if(sha!==r.sha256)throw Error();
+      if(!controller.signal.aborted)setVerified(sha);
+    }
+    verify(best).catch(()=>{if(!controller.signal.aborted)setVerified("error");});
+    return ()=>controller.abort();
+  },[step,best]);
+  const chosen=step>=4&&best?best:base;
+  const finished=step===5&&best&&verified===best.sha256;
+  const sentence="设计一套带独立监测线的非对称干涉器，最小间距 "+gap+" nm，1550 nm 处相位变化不超过 "+budget+" mrad，修复后导出 GDS。";
+  const messages=base?[
+    "固定两端端口与监测线。提取间距 ≥ "+gap+" nm，相位变化 ≤ "+budget+" mrad。",
+    "两端采用矩形 MMI 模型，500 nm 波导分为上下两臂，监测线独立走线。",
+    "原始臂长差 "+(base.lengths[0]-base.lengths[1]).toFixed(3)+" μm，1550 nm 处理想归一化功率 "+power(base.lengths,1550).toFixed(4)+"。",
+    "原始网间距 "+base.gap+" nm。KLayout 返回 "+base.drc+" 个几何标记，集中在监测线与上臂之间。",
+    best?"筛选 "+(rows.length-1)+" 个候选，"+valid.length+" 个可行。按最小异或面积选取内移 "+best.shift+" nm、单侧过渡 "+best.span+" μm 的方案。":"没有候选同时满足两项约束。保留原版，停止交付。",
+    !best?"请调整间距或相位约束后重新运行。":finished?"GDS 哈希匹配，几何标记清零，探针网络分区一致。可下载本次选中的版图。":verified==="error"?"GDS 文件校验失败，已暂停下载。":"正在核对 GDS 文件与检查记录的 SHA-256。"
+  ]:[];
+  const report=finished?{request:sentence,model:"ideal AMZI, neff=2.4, 1550 nm",source:base.id,
+    candidate:best.id,sha256:verified,gapNm:best.gap,markers:best.drc,probeGroupsMatch:best.connected,
+    deltaPhaseMrad:phase(best.delta,1550)*1000,idealPower:[base,best].map(r=>power(r.lengths,1550)),
+    candidates:rows.slice(1).map(r=>({id:r.id,rejection:evaluate(rows,+gap-200,+budget).reasons(r)})),
+    scope:"offline WG 1/0 width 400 nm, space 200 nm; no foundry signoff"}:null;
+  return <section className="guided" aria-label="完整设计流程">
+    <div className="guide-top"><span>01 / AMZI　·　参数化案例</span><a href="#library">浏览器件与芯片 ↓</a></div>
+    <div className="guide-request"><div>设计一套带独立监测线的非对称干涉器，最小间距 <input aria-label="目标间距" value={gap} onChange={e=>{reset();setGap(e.target.value);}} inputMode="numeric" maxLength={3}/> nm，1550 nm 处相位变化不超过 <input aria-label="相位上限" value={budget} onChange={e=>{reset();setBudget(e.target.value);}} inputMode="numeric" maxLength={3}/> mrad，修复后导出 GDS。</div>
+      <button disabled={!ready||!base} onClick={()=>{if(step<0||step===5){setStep(0);setVerified("");}setPlaying(!playing);}}>{playing?"暂停":step===5?"重新运行":step<0?"运行完整流程 →":"继续运行"}</button>
+    </div>
+    {!ready&&<p role="alert">请输入整数，间距 200–650 nm，相位 0–400 mrad。</p>}
+    {error?<p role="alert">案例加载失败，请刷新重试。</p>:!base?<p>正在读取检查记录…</p>:<>
+      <div className="guide-steps">{stages.map((name,i)=><button key={name} disabled={!ready} aria-current={i===step?"step":undefined} onClick={()=>{setPlaying(false);if(step!==i)setVerified("");setStep(i);}}>0{i+1}　{name}</button>)}</div>
+      <div className="guide-body">
+        <div className="guide-visual">
+          {step===2?<Transfer lengths={[base.lengths]}/>:<>
+            <small>{step===-1?"原始 GDS · 监测线与双臂干涉器":step<4||!best?"原始版图 · 黄色框为几何标记":"修复叠图 · 红色为原始，青色为候选"}</small>
+            <Diagram base={base} row={chosen} detail={false}/>
+            {step>=3?<Diagram base={base} row={chosen} detail/>:<div className="guide-net">IN　→　MMI　→　上臂 {base.lengths[0].toFixed(2)} μm　/　下臂 {base.lengths[1].toFixed(2)} μm　→　MMI　→　OUT</div>}
+          </>}
+        </div>
+        <aside aria-live="polite">
+          <small>{step<0?"DESIGN BRIEF":"0"+(step+1)+" / 06"}</small>
+          <h2>{step<0?"从一句需求开始":stages[step]}</h2>
+          <p>{step<0?"修改句中的两个绿色数值，运行后查看光谱、定位间距违规，并从已生成的布线中选择满足要求的 GDS。":messages[step]}</p>
+          {step>=3&&<dl>
+            <div><dt>最小间距</dt><dd>{chosen.gap} nm</dd></div>
+            <div><dt>几何标记</dt><dd>{chosen.drc}</dd></div>
+            <div><dt>相位变化估算</dt><dd>{(1000*phase(chosen.delta,1550)).toFixed(2)} mrad</dd></div>
+            <div><dt>理想输出功率</dt><dd>{power(chosen.lengths,1550).toFixed(4)}</dd></div>
+          </dl>}
+          {finished&&<div className="guide-files"><a href={file(best)} download>下载 GDS ↓</a><a download="amzi-run.json" href={"data:application/json;charset=utf-8,"+encodeURIComponent(JSON.stringify(report,null,2))}>运行报告 ↓</a></div>}
+        </aside>
+      </div>
+    </>}
+    <p>限定模板 · 离线生成 GDS 并用 KLayout 检查，浏览器实时估算理想光谱、筛选候选和校验文件。未做工艺签核。</p>
   </section>;
 }

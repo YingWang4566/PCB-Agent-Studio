@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { ArrowDownToLine, Check, Code2, FolderOpen, Layers, Pause, Play, RotateCcw, StepForward, Waves } from "lucide-react";
 import { assetPath, CASES, Geometry, layerStyle, STAGES } from "./pic-design-data";
 import { LayoutViewer } from "./pic-layout-viewer";
-import { RouteLab, Transfer } from "./pic-lab";
+import { RouteLab, Transfer, GuidedRun, useRoutes } from "./pic-lab";
 import { RepairShowcase } from "./pic-repair-showcase";
 
 export function PicWorkbench() {
+  const routes=useRoutes();
   const [selected,setSelected]=useState(2);
   const [prompt,setPrompt]=useState<string>(CASES[2].prompt);
   const [geometry,setGeometry]=useState<Geometry|null>(null);
@@ -47,7 +48,9 @@ export function PicWorkbench() {
   return <div className="pic-app">
     <header className="pic-header"><a href={assetPath("/")} className="pic-brand"><Waves size={21}/><strong>CIRCUITMIND</strong><span>PIC ENGINEERING</span></a><nav aria-label="设计领域"><a href={assetPath("/")}>意图理解</a><a href={assetPath("/pic/")} aria-current="page">PIC 设计与修复</a></nav><a className="pic-repo" href="https://github.com/Zihan-HE/PCB-Agent-Studio/tree/feat/pic-routing-lab" target="_blank" rel="noreferrer">GitHub ↗</a></header>
     <main className="pic-shell">
-      <div className="pic-title"><div><span>WORKSPACE / PHOTONICS</span><h1>光子芯片设计与布线验证</h1></div><p>器件参数 · 层级版图 · 光路检查<small><a href="#route-lab">跳到波导修复实验 ↓</a></small></p></div>
+      <div className="pic-title"><div><span>WORKSPACE / PHOTONICS</span><h1>AI辅助PIC设计和验证展示</h1></div><p>从设计需求，到器件放置、波导连接与完整 GDS。<small><a href="#route-lab">跳到波导修复实验 ↓</a></small></p></div>
+      <GuidedRun {...routes}/>
+      <h2 className="library-title" id="library">器件与芯片 · 版图库</h2>
       <section className="pic-workspace">
         <aside className="pic-input-panel">
           <div className="pic-panel-title"><Code2 size={15}/><h2>设计任务</h2><span>INPUT</span></div>
@@ -76,7 +79,7 @@ export function PicWorkbench() {
         <ol>{STAGES.map((stage,index)=><li key={stage.name}><button className={step===index?"current":step>index?"complete":""} aria-current={step===index?"step":undefined} onClick={()=>{setStep(index);setPlaying(false);setTab("layout");}}><span>{step>index?<Check size={13}/>:String(index+1).padStart(2,"0")}</span><div><strong>{stage.name}</strong><small>{stage.detail}</small></div></button></li>)}</ol>
         <div className="pic-event-log"><code>{String(step+1).padStart(2,"0")} / {STAGES[step].english}</code><p>{STAGES[step].detail}</p><span>保存成果查看</span></div>
       </section>
-      <RouteLab />
+      <RouteLab {...routes}/>
       <details className="pic-credits"><summary>历史修复案例 · 端口间断、线宽恢复与双环</summary><RepairShowcase /></details>
       <details className="pic-credits"><summary>项目说明</summary><p>SpecPDA 是项目组设计的版图修复流程，展示内容包括缺陷定位、局部几何修改与复检。设计区提供参数化电路、层级结构和 GDS 交付；布线实验使用离线生成的候选集。几何检查使用教学规则，所有光谱均为理想模型估算，未经工艺校准。设计动画按保存几何重建，修复动画使用实际归档输入与输出。</p></details>
     </main><footer className="pic-footer"><span>CircuitMind / Photonic Design</span><span>GDSII · μm · WG 1/0</span><a href={assetPath("/")}>PCB 工作台 ↗</a></footer>

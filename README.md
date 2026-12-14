@@ -1,7 +1,11 @@
 # CircuitMind PCB Agent Studio
 
-**PIC routing lab** · Open `/pic` locally on this branch. The existing Pages
-workflow deploys a different branch (`feat/pic-design-showcase`).
+[**AI辅助PIC设计和验证展示 · 打开演示**](https://zihan-he.github.io/PCB-Agent-Studio/pic/)
+
+Run the guided AMZI example, edit the two numeric constraints, or inspect
+the original masks and rejected alternatives. This is a bounded template
+with offline KLayout evidence and browser-side selection, ideal optics and
+SHA-256 verification. Both PIC feature branches can publish the site.
 See [the reproducibility notes](public/pic/README.md) for scope and checks.
 
 CircuitMind PCB Agent Studio is a presentation-ready workspace for agent-assisted PCB engineering. The current release translates natural-language requirements into structured design intent; the product shell also reserves a clear integration point for future routing, trace generation, and engineering-validation agents.
