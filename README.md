@@ -5,7 +5,7 @@
 Run the guided AMZI example, edit the two numeric constraints, or inspect
 the original masks and rejected alternatives. This is a bounded template
 with offline KLayout evidence and browser-side selection, ideal optics and
-SHA-256 verification. Both PIC feature branches can publish the site.
+SHA-256 verification. Pages publishes from `feat/pic-design-showcase`.
 See [the reproducibility notes](public/pic/README.md) for scope and checks.
 
 CircuitMind PCB Agent Studio is a presentation-ready workspace for agent-assisted PCB engineering. The current release translates natural-language requirements into structured design intent; the product shell also reserves a clear integration point for future routing, trace generation, and engineering-validation agents.
